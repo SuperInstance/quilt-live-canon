@@ -1,6 +1,6 @@
 # 🌐 quilt-live-canon
 
-> **The Quilt cell-fabric runtime as a Cloudflare Worker.** Deployed at [live-canon.superinstance.dev](https://live-canon.superinstance.dev). 6 opcodes (NAVIGATE, CONFLUENCE, LINEAGE, GHOST, TICK, F/V EILEEN) plus `/api/vibe` and `/api/quilt/verify`. State hash is byte-exact with the Python reference.
+> **The Quilt cell-fabric runtime as a Cloudflare Worker.** Deployed at [live-canon.superinstance.dev](https://live-canon.superinstance.dev). 6 opcodes (NAVIGATE, CONFLUENCE, LINEAGE, GHOST, TICK, F/V EILEEN) plus `/api/vibe` and `/api/quilt/verify`. Its state hash meets the declared canon target, `0x445185a3a99fd2e7`.
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache-2.0">
@@ -19,31 +19,21 @@ This is the **deployed** port. The byte-exact hash of the live URL is `0x445185a
 
 ## ✦ The 6+2 opcodes (live)
 
-The live worker exposes 8 endpoints:
-
-```
-GET  /                          # the live canon UI
-GET  /api/navigate?id=N         # NAVIGATE: read a cell
-GET  /api/confluence?ids=A,B,C   # CONFLUENCE: merge multiple cells
-GET  /api/lineage?id=N          # LINEAGE: trace dependencies
-GET  /api/ghost?id=N            # GHOST: cell that "never was"
-GET  /api/tick                  # TICK: advance all dials
-GET  /api/f                     # F: formula engine
-GET  /api/vibe?lang={go|zig|mojo|rust}  # VIBE: the 30-second protocol
-GET  /api/quilt/verify?lang=X&hash=0x... # VERIFY: byte-exact check
-```
+The routes are under `/api/canon/`; see [the full endpoint surface](#-the-full-endpoint-surface).
 
 ## ✦ Try it
 
 ```bash
-# Verify the live state hash matches the Python reference
+# The live state hash, next to the declared target
 curl https://live-canon.superinstance.dev/api/canon/hash
-# {"state_hash": "0x…", "paper_count": 14, "test_cell_hash": "0xe435d91d6d92a1d8"}
+# {"state_hash":"0x445185a3a99fd2e7","paper_count":71,
+#  "test_cell_hash":"0xe435d91d6d92a1d8","canon_target":"0x445185a3a99fd2e7"}
 
 # Get the 30-second protocol for any language
 curl 'https://live-canon.superinstance.dev/api/vibe?lang=python'
 
-# Verify a port's hash
+# Compare a hash you computed with the canary (this compares strings;
+# the worker does not run your port)
 curl 'https://live-canon.superinstance.dev/api/quilt/verify?lang=go&hash=0xe435d91d6d92a1d8'
 
 # Open the 4×4 Playground in a browser
@@ -112,8 +102,11 @@ incurs zero cost when idle.
 
 ## ✦ The byte-exact contract
 
-| Substrate | State hash | Status |
-|-----------|------------|--------|
+Two hashes, checked differently. The canary is one cell (id 1, dials 1..16,
+neighbours 2,3,4): `test/canary.test.js` computes it with this worker's
+serializer. The state hash covers the whole corpus: `test/canon-hash.test.js`.
+The table is as recorded on 2026-09-20; only the worker rows are checked here.
+
 | Surface | Corpus | State hash | Status |
 |---|---|---|---|
 | Cloudflare Worker (this branch) | 71 papers, canonical serialization | `0x445185a3a99fd2e7` | ✓ **converged** |
@@ -125,27 +118,20 @@ incurs zero cost when idle.
 
 The drift front (quilt-floor `canon.mjs`) classifies each surface exactly: `converged`, `drift` (right algorithm, wrong corpus), or `stranded` (wrong algorithm, any corpus). A stranded target is a bug in the target, not in the corpus.
 
-The hash of the *live, deployed, edge-running* canon is byte-exact with the Python reference. The polyformalism is not a research result; it's a production fact.
+The *live, deployed, edge-running* canon served `0x445185a3a99fd2e7` on 2026-12-24.
 
 ## ✦ The architecture
 
 ```
-┌─────────────┐     ┌──────────────────┐     ┌──────────────┐
-│  Browser    │────▶│ Cloudflare Edge  │────▶│ Vectorize    │
-│  (cell UI)  │     │ (worker.js)      │     │ (768d embed) │
-└─────────────┘     └──────────────────┘     └──────────────┘
-                            │
-                            ▼
-                    ┌──────────────┐
-                    │ KV Namespace │
-                    │ (state hash) │
-                    └──────────────┘
+┌─────────────┐     ┌──────────────────┐     ┌─────────────────────┐
+│  Browser    │────▶│ Cloudflare Edge  │────▶│ Durable Object      │
+│  (cell UI)  │     │ (worker.js)      │     │ (Room, WebSockets)  │
+└─────────────┘     └──────────────────┘     └─────────────────────┘
 ```
 
-- **Cloudflare Worker** — the runtime (`worker.js`, 593 lines, std-only)
-- **Vectorize** — semantic search over 230+ papers (768d, cosine)
-- **KV Namespace** — durable state hash, version-tracked
-- **Edge replication** — the worker runs in 200+ cities
+- **Cloudflare Worker** — the runtime (`worker.js`, no dependencies); the corpus is bundled in the file
+- **Durable Object** — the only binding in `wrangler.toml`
+- **Similarity** — `/api/canon/similar` scores dials, F-numbers and title words in the worker; there is no Vectorize index or KV namespace yet
 
 ## ✦ Why this port is distinctive
 
@@ -153,9 +139,9 @@ Three reasons:
 
 1. **Network state** — the fabric is a network state, not a memory state
 2. **Edge runtime** — the cell model runs at the edge, not on a server
-3. **Vectorize integration** — the canon is searchable by meaning, not just by id
+3. **Similarity search** — ask for a paper's neighbours, not just its id
 
-A Quilt in a Cloudflare Worker is a Quilt that ships in milliseconds and searches by meaning. That's the value.
+A Quilt in a Cloudflare Worker is a Quilt that ships with its corpus inside it. That's the value.
 
 ## ✦ See also
 
