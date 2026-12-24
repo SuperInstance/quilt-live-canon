@@ -1862,5 +1862,5 @@ if (typeof addEventListener === "function") {
 // Node test seam (canon-hash drift gate): the CANON corpus + stateHash must be
 // require-able without the worker runtime.
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { stateHash, CANON };
+  module.exports = { stateHash, cellHash, CANON };
 }

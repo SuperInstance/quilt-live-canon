@@ -20,3 +20,5 @@ jobs:
           node-version: 22
       - name: drift-closure contract
         run: node test/canon-hash.test.js
+      - name: canary cell hash
+        run: node test/canary.test.js
